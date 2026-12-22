@@ -2,7 +2,16 @@
 
 from typing import Any, override
 
-from inkbird_ble import INKBIRDBluetoothDeviceData as DeviceData
+from homeassistant.config_entries import ConfigEntry, OptionsFlowWithReload
+from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+)
+
+from .inkbird_ble import INKBIRDBluetoothDeviceData as DeviceData
 import probatio
 
 from homeassistant.components import bluetooth
@@ -13,13 +22,54 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
 
-from .const import CONF_DEVICE_TYPE, DOMAIN
+from .const import (
+    BBQ_DEVICE_TYPES,
+    CONF_BATTERY_INTERVAL,
+    CONF_COLLECT_BATTERY,
+    CONF_DEVICE_TYPE,
+    DEFAULT_BATTERY_INTERVAL,
+    DOMAIN,
+    MAX_BATTERY_INTERVAL,
+    MIN_BATTERY_INTERVAL,
+)
+
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_COLLECT_BATTERY, default=False): BooleanSelector(),
+        probatio.Required(
+            CONF_BATTERY_INTERVAL, default=DEFAULT_BATTERY_INTERVAL
+        ): probatio.All(
+            NumberSelector(
+                NumberSelectorConfig(
+                    min=MIN_BATTERY_INTERVAL,
+                    max=MAX_BATTERY_INTERVAL,
+                    step=1,
+                    unit_of_measurement="min",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            probatio.Coerce(int),
+        ),
+    }
+)
 
 
 class INKBIRDConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for inkbird."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> "INKBIRDOptionsFlow":
+        """Return the options flow."""
+        return INKBIRDOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """Only BBQ probes have an option (battery collection)."""
+        return config_entry.data.get(CONF_DEVICE_TYPE) in BBQ_DEVICE_TYPES
 
     def __init__(self) -> None:
         """Initialize the config flow."""
@@ -96,5 +146,22 @@ class INKBIRDConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=probatio.Schema(
                 {probatio.Required(CONF_ADDRESS): probatio.In(self._discovered_devices)}
+            ),
+        )
+
+
+class INKBIRDOptionsFlow(OptionsFlowWithReload):
+    """Options for an INKBIRD BBQ probe."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
             ),
         )
