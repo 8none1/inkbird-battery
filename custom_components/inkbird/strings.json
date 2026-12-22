@@ -21,5 +21,21 @@
     "no_advertisement": {
       "message": "The device with address {address} is not advertising: {reason}"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Battery",
+        "description": "The probe only broadcasts temperatures. To read its battery, Home Assistant briefly connects to it while it is switched on. The Inkbird app cannot connect during those few seconds.",
+        "data": {
+          "collect_battery": "Also collect battery",
+          "battery_interval": "Battery check interval"
+        },
+        "data_description": {
+          "collect_battery": "Connect to the probe periodically to read its battery level",
+          "battery_interval": "How often to check, in minutes, while the probe is on"
+        }
+      }
+    }
   }
 }

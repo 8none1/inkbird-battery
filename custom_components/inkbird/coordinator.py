@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any, override
 
-from inkbird_ble import INKBIRDBluetoothDeviceData, SensorUpdate
+from .inkbird_ble import INKBIRDBluetoothDeviceData, SensorUpdate
 
 from homeassistant.components.bluetooth import (
     BluetoothReachabilityIntent,
@@ -23,7 +23,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import CONF_DEVICE_DATA, CONF_DEVICE_TYPE, DOMAIN
+from .const import (
+    CONF_BATTERY_INTERVAL,
+    CONF_COLLECT_BATTERY,
+    CONF_DEVICE_DATA,
+    CONF_DEVICE_TYPE,
+    DEFAULT_BATTERY_INTERVAL,
+    DOMAIN,
+)
 
 type INKBIRDConfigEntry = ConfigEntry[INKBIRDActiveBluetoothProcessorCoordinator]
 
@@ -77,6 +84,7 @@ class INKBIRDActiveBluetoothProcessorCoordinator(
             self._device_data,
             self.async_set_updated_data,
             self._async_device_data_changed,
+            battery_poll_interval=self._battery_poll_interval(),
         )
         if not self._data.uses_notify:
             self._entry.async_on_unload(
@@ -101,12 +109,25 @@ class INKBIRDActiveBluetoothProcessorCoordinator(
         await self._data.async_start(service_info, service_info.device)
         self._entry.async_on_unload(self._data.async_stop)
 
+    def _battery_poll_interval(self) -> float | None:
+        """Return the opt-in battery poll interval in seconds, or None."""
+        options = self._entry.options
+        if not options.get(CONF_COLLECT_BATTERY):
+            return None
+        return 60.0 * options.get(CONF_BATTERY_INTERVAL, DEFAULT_BATTERY_INTERVAL)
+
     @override
     async def _async_poll_data(
         self, last_service_info: BluetoothServiceInfoBleak
     ) -> SensorUpdate:
         """Poll the device."""
-        return await self._data.async_poll(last_service_info.device)
+        # Prefer a connectable path: the service info that triggered the poll
+        # may have come from a scanner that cannot connect.
+        ble_device = (
+            async_ble_device_from_address(self.hass, self.address, connectable=True)
+            or last_service_info.device
+        )
+        return await self._data.async_poll(ble_device)
 
     @callback
     def _async_needs_poll(

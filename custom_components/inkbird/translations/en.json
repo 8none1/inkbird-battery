@@ -1,25 +1,41 @@
 {
-    "config": {
-        "abort": {
-            "already_configured": "Device is already configured",
-            "no_devices_found": "No devices found on the network"
-        },
-        "flow_title": "{name}",
-        "step": {
-            "bluetooth_confirm": {
-                "description": "Do you want to set up {name}?"
-            },
-            "user": {
-                "data": {
-                    "address": "Device"
-                },
-                "description": "Choose a device to set up"
-            }
-        }
+  "config": {
+    "abort": {
+      "already_configured": "Device is already configured",
+      "no_devices_found": "No devices found on the network"
     },
-    "exceptions": {
-        "no_advertisement": {
-            "message": "The device with address {address} is not advertising: {reason}"
-        }
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "description": "Do you want to set up {name}?"
+      },
+      "user": {
+        "data": {
+          "address": "Device"
+        },
+        "description": "Choose a device to set up"
+      }
     }
+  },
+  "exceptions": {
+    "no_advertisement": {
+      "message": "The device with address {address} is not advertising: {reason}"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Battery",
+        "description": "The probe only broadcasts temperatures. To read its battery, Home Assistant briefly connects to it while it is switched on. The Inkbird app cannot connect during those few seconds.",
+        "data": {
+          "collect_battery": "Also collect battery",
+          "battery_interval": "Battery check interval"
+        },
+        "data_description": {
+          "collect_battery": "Connect to the probe periodically to read its battery level",
+          "battery_interval": "How often to check, in minutes, while the probe is on"
+        }
+      }
+    }
+  }
 }
