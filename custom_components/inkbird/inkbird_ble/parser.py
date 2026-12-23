@@ -1292,13 +1292,19 @@ class INKBIRDBluetoothDeviceData(BluetoothData):
         char = client.services.get_characteristic(uuid)
         if char is None:
             raise BleakCharacteristicNotFoundError(str(uuid))
-        await client.write_gatt_char(
-            char, payload, response="write" in char.properties
-        )
+        await client.write_gatt_char(char, payload, response="write" in char.properties)
 
     def _update_ibbq_battery_from_raw(self, payload: bytes) -> None:
         """Decode the 0x24 battery reply: current and max voltage."""
         current = int.from_bytes(payload[1:3], "little")
+        if not current:
+            # A real iBBQ-4 on charge (even with its switch off) answers with a
+            # zero voltage. That is not a reading, so keep the last battery level
+            # rather than report 0%.
+            _LOGGER.debug(
+                "%s battery reply %s has no voltage", self.name, payload.hex()
+            )
+            return
         maximum = int.from_bytes(payload[3:5], "little") or IBBQ_DEFAULT_MAX_VOLTAGE
         battery = round(max(0, min(100, 100 * current / maximum)))
         _LOGGER.debug(
